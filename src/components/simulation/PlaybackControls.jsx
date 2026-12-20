@@ -7,6 +7,7 @@ import { Tooltip } from '../ui/Tooltip.jsx';
 import { usePlaybackStore, SPEED_OPTIONS } from '../../store/playbackStore.js';
 import { useSimulationStore } from '../../store/simulationStore.js';
 import { useHotkeys } from '../../hooks/useHotkeys.js';
+import { useMobile } from '../../hooks/useMobile.js';
 
 const PHASE_COLORS = {
   explore: '#4EA8DE',
@@ -101,14 +102,15 @@ export function PlaybackControls() {
   }, [seek]);
 
   const noTimeline = totalEvents === 0;
+  const isMobile = useMobile();
 
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '8px',
-        padding: '8px 16px 10px',
+        gap: isMobile ? '6px' : '8px',
+        padding: isMobile ? '6px 10px 8px' : '8px 16px 10px',
         background: 'var(--color-panel)',
         borderTop: '1px solid var(--color-border)',
       }}
@@ -301,11 +303,16 @@ export function PlaybackControls() {
         {/* Spacer */}
         <div style={{ flex: 1 }} />
 
-        {/* Speed buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
-          <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginRight: '4px' }}>
-            Vitesse
-          </span>
+        {/* Speed buttons — scrollable on mobile */}
+        <div
+          className={isMobile ? 'playback-speed-scroll' : undefined}
+          style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: isMobile ? 1 : 0, minWidth: 0 }}
+        >
+          {!isMobile && (
+            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginRight: '4px', flexShrink: 0 }}>
+              Vitesse
+            </span>
+          )}
           {SPEED_OPTIONS.map((s) => {
             const active = s === speed;
             const label = SPEED_LABELS[s] ?? `×${s}`;

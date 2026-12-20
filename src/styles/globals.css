@@ -105,6 +105,41 @@ body {
   min-width: 0;
 }
 
+/* ---- Mobile responsive ---- */
+@media (max-width: 767px) {
+  body {
+    font-size: 13px;
+  }
+
+  /* TopBar: allow tabs to scroll horizontally without wrapping */
+  .topbar-tabs-scroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .topbar-tabs-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* PlaybackControls: compact layout */
+  .playback-speed-scroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .playback-speed-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Ensure the canvas takes up the full remaining height */
+  .canvas-area {
+    min-height: 0;
+    flex: 1;
+  }
+}
+
 /* ---- Font mono utility ---- */
 .font-mono {
   font-family: var(--font-mono);

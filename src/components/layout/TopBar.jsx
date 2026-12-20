@@ -6,6 +6,7 @@ import { Tooltip } from '../ui/Tooltip.jsx';
 import { HelpOverlay } from '../ui/HelpOverlay.jsx';
 import { useMazeStore } from '../../store/mazeStore.js';
 import { useSettingsStore } from '../../store/settingsStore.js';
+import { useMobile } from '../../hooks/useMobile.js';
 
 const SOURCE_TABS = [
   { id: 'random', label: 'Aléatoire' },
@@ -25,6 +26,7 @@ export function TopBar() {
   const presentationMode = useSettingsStore((s) => s.presentationMode);
   const setPresentationMode = useSettingsStore((s) => s.setPresentationMode);
 
+  const isMobile = useMobile();
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
   return (
@@ -33,15 +35,16 @@ export function TopBar() {
         height: 'var(--topbar-height)',
         display: 'flex',
         alignItems: 'center',
-        padding: '0 16px',
+        padding: isMobile ? '0 10px' : '0 16px',
         background: 'var(--color-panel)',
         borderBottom: '1px solid var(--color-border)',
-        gap: '16px',
+        gap: isMobile ? '8px' : '16px',
         flexShrink: 0,
         zIndex: 100,
+        minWidth: 0,
       }}
     >
-      {/* Logo */}
+      {/* Logo — icon only on mobile */}
       <div
         style={{
           display: 'flex',
@@ -51,35 +54,48 @@ export function TopBar() {
         }}
       >
         <Grid3X3
-          size={20}
+          size={isMobile ? 18 : 20}
           color="var(--color-cyan)"
           strokeWidth={1.8}
         />
-        <span
-          style={{
-            fontSize: '14px',
-            fontWeight: 700,
-            color: 'var(--color-text)',
-            letterSpacing: '-0.02em',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          MicroMouse Lab
-        </span>
+        {!isMobile && (
+          <span
+            style={{
+              fontSize: '14px',
+              fontWeight: 700,
+              color: 'var(--color-text)',
+              letterSpacing: '-0.02em',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            MicroMouse Lab
+          </span>
+        )}
       </div>
 
-      {/* Divider */}
-      <div
-        style={{
-          width: '1px',
-          height: '20px',
-          background: 'var(--color-border)',
-          flexShrink: 0,
-        }}
-      />
+      {/* Divider — hidden on mobile */}
+      {!isMobile && (
+        <div
+          style={{
+            width: '1px',
+            height: '20px',
+            background: 'var(--color-border)',
+            flexShrink: 0,
+          }}
+        />
+      )}
 
-      {/* Source tabs */}
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+      {/* Source tabs — scrollable on mobile */}
+      <div
+        className={isMobile ? 'topbar-tabs-scroll' : undefined}
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          minWidth: 0,
+          ...(!isMobile && {}),
+        }}
+      >
         <Tabs
           items={SOURCE_TABS}
           value={mazeSource}
@@ -89,7 +105,7 @@ export function TopBar() {
       </div>
 
       {/* Right controls */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
         <Tooltip content={theme === 'dark' ? 'Thème clair' : 'Thème sombre'}>
           <Button
             variant="ghost"
@@ -101,16 +117,18 @@ export function TopBar() {
           </Button>
         </Tooltip>
 
-        <Tooltip content={presentationMode ? 'Quitter le mode présentation' : 'Mode présentation'}>
-          <Button
-            variant={presentationMode ? 'primary' : 'ghost'}
-            size="sm"
-            onClick={() => setPresentationMode(!presentationMode)}
-            aria-label="Mode présentation"
-          >
-            <Maximize2 size={15} />
-          </Button>
-        </Tooltip>
+        {!isMobile && (
+          <Tooltip content={presentationMode ? 'Quitter le mode présentation' : 'Mode présentation'}>
+            <Button
+              variant={presentationMode ? 'primary' : 'ghost'}
+              size="sm"
+              onClick={() => setPresentationMode(!presentationMode)}
+              aria-label="Mode présentation"
+            >
+              <Maximize2 size={15} />
+            </Button>
+          </Tooltip>
+        )}
 
         <Tooltip content="Aide">
           <Button

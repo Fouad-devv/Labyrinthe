@@ -54,6 +54,16 @@
   --bottombar-height: 72px;
 }
 
+/* ---- Mobile overrides ---- */
+@media (max-width: 767px) {
+  :root {
+    --panel-left-width: 100vw;
+    --panel-right-width: 100vw;
+    --topbar-height: 46px;
+    --bottombar-height: auto;
+  }
+}
+
 /* ---- Light theme ---- */
 [data-theme="light"] {
   --color-bg: #F0F4FA;
