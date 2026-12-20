@@ -1,5 +1,4 @@
 import { Maze } from '../engine/maze.js';
-import { goalCells } from '../engine/constants.js';
 
 const HEADING = [1, 2, 4, 8];
 const DIR_DELTA = { 1: [0, 1], 2: [1, 0], 4: [0, -1], 8: [-1, 0] };
@@ -9,7 +8,7 @@ self.onmessage = function (e) {
 
   if (type !== 'train') return;
 
-  const maze = new Maze(size || 16);
+  const maze = new Maze(size || 16, e.data.goal);
   maze.walls.set(walls);
 
   const {
@@ -22,7 +21,7 @@ self.onmessage = function (e) {
 
   const epsilonEnd = 0.05;
   const { size: sz } = maze;
-  const targets = goalCells(sz);
+  const targets = maze.goal;
   const targetSet = new Set(targets.map(([x, y]) => y * sz + x));
   const numStates = sz * sz;
   const numActions = 4;

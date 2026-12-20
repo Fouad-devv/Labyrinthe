@@ -6,7 +6,6 @@ import { usePlaybackStore } from '../../store/playbackStore.js';
 import { useSettingsStore } from '../../store/settingsStore.js';
 import { useAnimationFrame } from '../../hooks/useAnimationFrame.js';
 import { useResizeObserver } from '../../hooks/useResizeObserver.js';
-import { goalCells } from '../../engine/constants.js';
 
 const HEADING_N = 1;
 
@@ -86,7 +85,7 @@ export function PresentationMode() {
     const renderer = rendererRef.current;
     if (!renderer || !maze) return null;
 
-    const goals = goalCells(maze.size);
+    const goals = maze.goal;
 
     if (!timeline || timeline.length === 0) {
       return {

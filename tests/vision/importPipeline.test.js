@@ -3,6 +3,7 @@ import { generateMaze } from '../../src/engine/generators/index.js';
 import { generateSyntheticImage, generateRotatedImage } from '../../src/engine/vision/synthetic.js';
 import { computeHomography } from '../../src/engine/vision/homography.js';
 import { warpToGrayscale, WARP_SIZE } from '../../src/engine/vision/warp.js';
+import { autoCropCorners, detectGridSize } from '../../src/engine/vision/gridDetection.js';
 import { detectWalls } from '../../src/engine/vision/wallDetector.js';
 import { N, E } from '../../src/engine/constants.js';
 
@@ -61,5 +62,40 @@ describe('Image import pipeline — accuracy ≥ 99%', () => {
     });
     const walls = runPipeline(imageData, corners);
     expect(accuracy(maze, walls)).toBeGreaterThanOrEqual(0.99);
+  });
+});
+
+describe('Automatic image import', () => {
+  it('accepts a traversable 32×32 maze with isolated posts and flags a blocked start', () => {
+    const maze = generateMaze({ size: 32, seed: 27 });
+    // Open a 3×3 room with four free-standing posts.
+    for (let y = 24; y < 27; y++) {
+      for (let x = 24; x < 27; x++) {
+        if (x < 26) maze.removeWall(x, y, E);
+        if (y < 26) maze.removeWall(x, y, N);
+      }
+    }
+    expect(maze.validateForSimulation()).toEqual([]);
+    expect(maze.validate()).toContain('Poteau (25,25) sans mur');
+    maze.addWall(0, 0, N);
+    expect(maze.validateForSimulation()).toContain('Arrivée non accessible depuis le départ');
+  });
+
+  it.each([
+    { size: 16, darkWalls: true, angle: 0 },
+    { size: 32, darkWalls: true, angle: 0 },
+    { size: 16, darkWalls: false, angle: 4 },
+    { size: 32, darkWalls: false, angle: -3 },
+  ])('recovers every wall of a $size-cell grid (darkWalls=$darkWalls, angle=$angle)', ({ size, darkWalls, angle }) => {
+    const maze = generateMaze({ size, seed: 27 });
+    const { imageData } = generateRotatedImage(maze, {
+      outW: 980, outH: 860, cellPx: 24, wallWidth: 4, angle, darkWalls, noise: 8,
+    });
+    const corners = autoCropCorners(imageData);
+    const gray = warpToGrayscale(imageData, computeHomography(corners, DST_CORNERS));
+    const detectedSize = detectGridSize(gray);
+    expect(detectedSize).toBe(size);
+    expect(detectWalls(gray, detectedSize).walls).toEqual(maze.walls);
+    expect(detectWalls(gray, detectedSize, darkWalls ? 'dark' : 'light').walls).toEqual(maze.walls);
   });
 });

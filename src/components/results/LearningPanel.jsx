@@ -11,7 +11,7 @@ import { Button } from '../ui/Button.jsx';
 import { Slider } from '../ui/Slider.jsx';
 import { useMazeStore } from '../../store/mazeStore.js';
 import { greedyPath } from '../../engine/learning/qlearning.js';
-import { goalCells, CELL_SIZE_M } from '../../engine/constants.js';
+import { CELL_SIZE_M } from '../../engine/constants.js';
 import { PRESETS } from '../../engine/motion/profile.js';
 
 const BATCH_EP = 50; // episodes per rAF batch
@@ -40,7 +40,7 @@ export function LearningPanel() {
     cancelRef.current = false;
 
     const { size } = maze;
-    const targets = goalCells(size);
+    const targets = maze.goal;
     const HEADING = [1, 2, 4, 8];
     const DIR_DELTA = { 1: [0, 1], 2: [1, 0], 4: [0, -1], 8: [-1, 0] };
     const _OPPOSITE = { 1: 4, 4: 1, 2: 8, 8: 2 };

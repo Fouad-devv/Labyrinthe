@@ -87,55 +87,6 @@ export function generateSyntheticImage(maze, opts = {}) {
 }
 
 /**
- * Auto-detect maze border by finding the bounding box of dark (or contrasting) pixels.
- * Falls back to full image corners when no data is available.
- * @param {{ width: number, height: number, data?: Uint8ClampedArray }} imgMeta
- * @returns {[number,number][]} TL, TR, BR, BL corners
- */
-export function autoCropCorners(imgMeta) {
-  const { width, height, data } = imgMeta;
-  if (!data) {
-    return [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]];
-  }
-
-  // Estimate background luminance from image corners (top-left patch)
-  const patchR = Math.max(1, Math.min(20, Math.floor(width * 0.03)));
-  let bgSum = 0, bgN = 0;
-  for (let y = 0; y < patchR; y++) {
-    for (let x = 0; x < patchR; x++) {
-      const i = (y * width + x) * 4;
-      bgSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      bgN++;
-    }
-  }
-  const bgLum = bgSum / bgN;
-
-  // Threshold: pixels clearly different from background (walls vs cells)
-  const thr = bgLum > 128 ? bgLum * 0.7 : bgLum * 1.5;
-  const isDiff = bgLum > 128 ? (lum) => lum < thr : (lum) => lum > thr;
-
-  let minX = width, maxX = 0, minY = height, maxY = 0;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      if (isDiff(lum)) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    }
-  }
-
-  if (minX >= maxX || minY >= maxY) {
-    return [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]];
-  }
-
-  return [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
-}
-
-/**
  * Generate a synthetic maze image rotated by `angle` degrees, embedded in a larger canvas.
  * Returns { imageData, corners } where corners are the 4 exact maze corners (TL, TR, BR, BL)
  * in the output image coordinate system.

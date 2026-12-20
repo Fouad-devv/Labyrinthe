@@ -34,5 +34,12 @@ export function otsuThreshold(scores) {
       threshold = i;
     }
   }
-  return min + (threshold / (BINS - 1)) * range;
+  // Place the cut between observed classes, including all values in the last low bin.
+  let low = min, high = max;
+  for (const score of scores) {
+    const bin = Math.floor(((score - min) / range) * (BINS - 1));
+    if (bin <= threshold) low = Math.max(low, score);
+    else high = Math.min(high, score);
+  }
+  return (low + high) / 2;
 }

@@ -146,7 +146,7 @@ export class MazeRenderer {
       ctx.fillRect(px, py, cell, cell);
     }
 
-    const goals = goalCellsArg ?? goalCells(size);
+    const goals = goalCellsArg ?? maze.goal ?? goalCells(size);
     ctx.fillStyle = 'rgba(230, 57, 70, 0.12)';
     for (const [gx, gy] of goals) {
       const { px, py } = cellRect(gx, gy);

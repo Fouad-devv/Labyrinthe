@@ -21,6 +21,11 @@ export function detectWalls(gray, mazeSize, polarity = 'auto', manualThreshold =
   const sampleFrac = 0.3;
 
   const allScores = [];
+  function wallStrength(contrast) {
+    if (polarity === 'dark') return Math.max(0, -contrast);
+    if (polarity === 'light') return Math.max(0, contrast);
+    return Math.abs(contrast);
+  }
   // rawH[cy*size+cx] = score for N wall of (cx,cy)
   const rawH = new Float32Array(size * size);
   // rawV[cy*size+cx] = score for E wall of (cx,cy)
@@ -38,10 +43,11 @@ export function detectWalls(gray, mazeSize, polarity = 'auto', manualThreshold =
       // Cell centers in image y-coords
       const cell1CenterY = (size - 0.5 - cy) * cellPx;    // cell (cx,cy) center
       const cell2CenterY = (size - 1.5 - cy) * cellPx;    // cell (cx,cy+1) center
-      const score = _bandScore(
+      const contrast = _bandScore(
         gray, startX, wallImgY - bandH / 2, endX, wallImgY + bandH / 2,
         startX, cell1CenterY, endX, cell2CenterY
       );
+      const score = wallStrength(contrast);
       rawH[cy * size + cx] = score;
       allScores.push(score);
     }
@@ -57,20 +63,17 @@ export function detectWalls(gray, mazeSize, polarity = 'auto', manualThreshold =
       const endY = startY + sampleFrac * cellPx;
       const cell1CenterX = (cx + 0.5) * cellPx;    // cell (cx,cy) center
       const cell2CenterX = (cx + 1.5) * cellPx;    // cell (cx+1,cy) center
-      const score = _bandScoreV(
+      const contrast = _bandScoreV(
         gray, wallImgX - bandW / 2, startY, wallImgX + bandW / 2, endY,
         cell1CenterX, startY, cell2CenterX, endY
       );
+      const score = wallStrength(contrast);
       rawV[cy * size + cx] = score;
       allScores.push(score);
     }
   }
 
   const threshold = manualThreshold ?? otsuThreshold(allScores);
-
-  const isWall = polarity === 'dark'
-    ? (s) => s < threshold
-    : (s) => s > threshold; // 'light' or 'auto': high score = wall
 
   const walls = new Uint8Array(size * size).fill(1 | 2 | 4 | 8);
   const confidence = new Float32Array(size * size * 4);
@@ -79,8 +82,9 @@ export function detectWalls(gray, mazeSize, polarity = 'auto', manualThreshold =
     for (let cx = 0; cx < size; cx++) {
       const score = rawH[cy * size + cx];
       const conf = Math.abs(score - threshold);
-      confidence[cy * size * 4 + cx * 4 + 0] = conf;
-      if (!isWall(score)) {
+      confidence[(cy * size + cx) * 4] = conf;
+      confidence[((cy + 1) * size + cx) * 4 + 2] = conf;
+      if (score <= threshold) {
         walls[cy * size + cx] &= ~1;           // clear N of (cx,cy)
         walls[(cy + 1) * size + cx] &= ~4;     // clear S of (cx,cy+1)
       }
@@ -91,8 +95,9 @@ export function detectWalls(gray, mazeSize, polarity = 'auto', manualThreshold =
     for (let cx = 0; cx < size - 1; cx++) {
       const score = rawV[cy * size + cx];
       const conf = Math.abs(score - threshold);
-      confidence[cy * size * 4 + cx * 4 + 1] = conf;
-      if (!isWall(score)) {
+      confidence[(cy * size + cx) * 4 + 1] = conf;
+      confidence[(cy * size + cx + 1) * 4 + 3] = conf;
+      if (score <= threshold) {
         walls[cy * size + cx] &= ~2;           // clear E of (cx,cy)
         walls[cy * size + cx + 1] &= ~8;       // clear W of (cx+1,cy)
       }
@@ -122,7 +127,7 @@ function _bandScore(gray, bx0, by0, bx1, by1, cx0, cy1Ctr, cx1, cy2Ctr) {
   }
   if (cn === 0) return wallMean / 255;
   const cellMean = (cell1Sum + cell2Sum) / cn;
-  return Math.abs(wallMean - cellMean) / 255;
+  return (wallMean - cellMean) / 255;
 }
 
 /** Score the difference between a wall band and the two adjacent cell interiors (vertical wall). */
@@ -145,5 +150,5 @@ function _bandScoreV(gray, bx0, by0, bx1, by1, cx1Ctr, sy0, cx2Ctr, sy1) {
   }
   if (cn === 0) return wallMean / 255;
   const cellMean = (cell1Sum + cell2Sum) / cn;
-  return Math.abs(wallMean - cellMean) / 255;
+  return (wallMean - cellMean) / 255;
 }

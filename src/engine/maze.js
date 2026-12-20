@@ -6,9 +6,10 @@ import { N, E, S, W, DIRS, DIR_DELTA, OPPOSITE, goalCells } from './constants.js
  * Perimeter and all interior walls start fully walled.
  */
 export class Maze {
-  /** @param {number} size */
-  constructor(size = 16) {
+  /** @param {number} size @param {number[][]} goal */
+  constructor(size = 16, goal = goalCells(size)) {
     this.size = size;
+    this.goal = goal.map(([x, y]) => [x, y]);
     // Start fully walled
     this.walls = new Uint8Array(size * size).fill(N | E | S | W);
     this._buildPerimeter();
@@ -56,7 +57,7 @@ export class Maze {
 
   /** @returns {Maze} deep copy */
   clone() {
-    const m = new Maze(this.size);
+    const m = new Maze(this.size, this.goal);
     m.walls.set(this.walls);
     return m;
   }
@@ -108,8 +109,8 @@ export class Maze {
     return dist;
   }
 
-  /** Validate competition rules. Returns array of error strings (empty = valid). */
-  validate() {
+  /** Check the perimeter, start and route to the goal before simulation. */
+  validateForSimulation() {
     const errors = [];
     const { size } = this;
 
@@ -131,18 +132,27 @@ export class Maze {
     if (startWalls & N) errors.push('Case départ : sortie Nord bloquée');
 
     // 3. Goal reachable from (0,0)
-    const goal = goalCells(size);
-    const dist = this.floodFill(goal);
+    const dist = this.floodFill(this.goal);
     if (dist[0] === -1) errors.push('Arrivée non accessible depuis le départ');
 
-    // 4. Every post (except centre post) touches at least one wall
+    return errors;
+  }
+
+  /** Validate competition rules, including the wall attachment of each post. */
+  validate() {
+    const errors = this.validateForSimulation();
+    const { size } = this;
+
+    // 4. Posts outside the interior of the goal room must touch a wall.
     // A post at (px, py) in [0..size] × [0..size] touches cells:
     // SW=(px-1,py-1), SE=(px,py-1), NW=(px-1,py), NE=(px,py)
     // The post "touches a wall" if any adjacent cell-wall bitmask uses it.
-    const cx = size / 2, cy = size / 2;
+    const goals = new Set(this.goal.map(([x, y]) => this.idx(x, y)));
     for (let py = 0; py <= size; py++) {
       for (let px = 0; px <= size; px++) {
-        if (px === cx && py === cy) continue; // centre post exempt
+        if (px > 0 && px < size && py > 0 && py < size &&
+            goals.has(this.idx(px - 1, py - 1)) && goals.has(this.idx(px, py - 1)) &&
+            goals.has(this.idx(px - 1, py)) && goals.has(this.idx(px, py))) continue;
         let touches = false;
         // Check the 4 possible walls connecting to this post
         // East wall of (px-1, py-1): connects post (px-1,py-1)-(px,py-1) — no
@@ -185,8 +195,7 @@ export class Maze {
    * Returns true if wall follower can reach the goal.
    */
   isGoalReachableByWallFollower() {
-    const goal = goalCells(this.size);
-    const goalSet = new Set(goal.map(([x, y]) => this.idx(x, y)));
+    const goalSet = new Set(this.goal.map(([x, y]) => this.idx(x, y)));
     const maxSteps = this.size * this.size * 4 * 4;
     let x = 0, y = 0, dir = N;
     for (let step = 0; step < maxSteps; step++) {

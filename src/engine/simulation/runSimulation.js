@@ -1,4 +1,4 @@
-import { goalCells, DIRS, DIR_DELTA, N } from '../constants.js';
+import { DIRS, DIR_DELTA, N } from '../constants.js';
 import { RobotKnowledge } from '../robot/knowledge.js';
 import { runFloodFill } from '../explorers/floodFill.js';
 import { runWallFollower } from '../explorers/wallFollower.js';
@@ -48,7 +48,7 @@ export function runSimulation(maze, options = {}) {
   const preset = PRESETS[presetName];
   const { size } = maze;
   const timeline = new Timeline(size);
-  const targets = goalCells(size);
+  const targets = maze.goal;
   const knowledge = new RobotKnowledge(size);
 
   const results = {

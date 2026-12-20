@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Modal } from '../ui/Modal.jsx';
 import { Button } from '../ui/Button.jsx';
@@ -8,7 +8,8 @@ import { useMazeStore } from '../../store/mazeStore.js';
 import { computeHomography } from '../../engine/vision/homography.js';
 import { warpToGrayscale, WARP_SIZE } from '../../engine/vision/warp.js';
 import { detectWalls } from '../../engine/vision/wallDetector.js';
-import { autoCropCorners } from '../../engine/vision/synthetic.js';
+import { autoCropCorners, detectGridSize } from '../../engine/vision/gridDetection.js';
+import { detectGoalRoom } from '../../engine/vision/goalRoom.js';
 import { Maze } from '../../engine/maze.js';
 import { N, E, S, W } from '../../engine/constants.js';
 
@@ -245,17 +246,25 @@ function StepDetect({ imageData, corners, detectionResult, setDetectionResult, o
   const [threshold, setThreshold] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
 
+  const analysisTimer = useRef(null);
   const runAnalysis = useCallback(() => {
+    clearTimeout(analysisTimer.current);
     setAnalyzing(true);
-    setTimeout(() => {
+    setDetectionResult(null);
+    analysisTimer.current = setTimeout(() => {
       try {
         const dstCorners = [[0, 0], [WARP_SIZE, 0], [WARP_SIZE, WARP_SIZE], [0, WARP_SIZE]];
         const H = computeHomography(corners, dstCorners);
         const gray = warpToGrayscale(imageData, H);
-        const polarityMap = { auto: 'auto', dark: 'dark', light: 'light' };
-        const { walls, confidence, threshold: thr } = detectWalls(gray, 16, polarityMap[polarity] || 'auto', threshold);
-        const wallCount = walls.reduce((sum, w) => sum + (w ? 1 : 0), 0);
-        setDetectionResult({ walls, confidence, threshold: thr, wallCount, gray });
+        const size = detectGridSize(gray);
+        const result = detectWalls(gray, size, polarity, threshold);
+        // Count each interior segment once. The closed perimeter adds four sides.
+        const wallCount = result.walls.reduce((count, mask, idx) => {
+          const north = idx < size * (size - 1) && (mask & N) !== 0;
+          const east = idx % size < size - 1 && (mask & E) !== 0;
+          return count + Number(north) + Number(east);
+        }, 4 * size);
+        setDetectionResult({ ...result, wallCount, size, gray });
       } catch (err) {
         console.error('[ImageImport] detect error', err);
       }
@@ -266,6 +275,7 @@ function StepDetect({ imageData, corners, detectionResult, setDetectionResult, o
   useEffect(() => {
     /* eslint-disable-next-line react/set-state-in-effect */
     runAnalysis();
+    return () => clearTimeout(analysisTimer.current);
   }, [runAnalysis]);
 
   const wallCount = detectionResult?.wallCount ?? 0;
@@ -303,7 +313,7 @@ function StepDetect({ imageData, corners, detectionResult, setDetectionResult, o
 
           {detectionResult && (
             <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-              Murs détectés :{' '}
+              Grille {detectionResult.size} × {detectionResult.size} · Murs détectés :{' '}
               <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-cyan)' }}>
                 {wallCount}
               </span>
@@ -333,9 +343,15 @@ function StepVerify({ detectionResult, onConfirm }) {
   const [walls, setWalls] = useState(() => detectionResult?.walls ? Array.from(detectionResult.walls) : []);
   const [confirmErrors, setConfirmErrors] = useState(false);
   const canvasRef = useRef(null);
-  const SIZE = 16;
-  const CELL = 24;
+  const SIZE = detectionResult.size;
+  const CELL = 384 / SIZE;
   const CANVAS_SIZE = SIZE * CELL + 1;
+  const maze = useMemo(() => {
+    const imported = new Maze(SIZE);
+    imported.walls.set(walls);
+    imported.goal = detectGoalRoom(imported);
+    return imported;
+  }, [SIZE, walls]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -363,8 +379,14 @@ function StepVerify({ detectionResult, onConfirm }) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
+    ctx.fillStyle = 'rgba(230,57,70,0.24)';
+    for (const [x, y] of maze.goal) {
+      ctx.fillRect(x * CELL, (SIZE - 1 - y) * CELL, CELL, CELL);
+    }
     const conf = detectionResult?.confidence || null;
-    const _thr = detectionResult?.threshold || 0;
+    const styles = getComputedStyle(canvas);
+    const cyan = styles.getPropertyValue('--color-cyan').trim();
+    const amber = styles.getPropertyValue('--color-amber').trim();
 
     for (let cy = 0; cy < SIZE; cy++) {
       for (let cx = 0; cx < SIZE; cx++) {
@@ -374,7 +396,7 @@ function StepVerify({ detectionResult, onConfirm }) {
         const imgX = cx * CELL;
 
         const drawWall = (dir, confident) => {
-          ctx.strokeStyle = confident ? 'var(--color-cyan)' : 'var(--color-amber)';
+          ctx.strokeStyle = confident ? cyan : amber;
           ctx.lineWidth = confident ? 2.5 : 1.5;
           ctx.beginPath();
           if (dir === N) { ctx.moveTo(imgX, imgY); ctx.lineTo(imgX + CELL, imgY); }
@@ -392,7 +414,7 @@ function StepVerify({ detectionResult, onConfirm }) {
         });
       }
     }
-  }, [walls, detectionResult]);
+  }, [walls, detectionResult, SIZE, CELL, maze]);
 
   const handleCanvasClick = (e) => {
     const canvas = canvasRef.current;
@@ -407,28 +429,20 @@ function StepVerify({ detectionResult, onConfirm }) {
     const lx = mx - cx * CELL;
     const ly = my - (SIZE - 1 - cy) * CELL;
     let dir = null;
-    const tol = 5;
+    const tol = CELL * 0.22;
     if (ly < tol) dir = N;
     else if (ly > CELL - tol) dir = S;
     else if (lx < tol) dir = W;
     else if (lx > CELL - tol) dir = E;
     if (!dir) return;
 
-    const updated = [...walls];
-    const idx = cy * SIZE + cx;
-    updated[idx] = updated[idx] ^ dir;
-    setWalls(updated);
+    const updated = maze.clone();
+    if (updated.hasWall(cx, cy, dir)) updated.removeWall(cx, cy, dir);
+    else updated.addWall(cx, cy, dir);
+    setWalls(Array.from(updated.walls));
   };
 
-  // Build maze for validation
-  const buildMaze = () => {
-    const maze = new Maze(SIZE);
-    maze.walls.set(walls);
-    return maze;
-  };
-
-  const maze = buildMaze();
-  const errors = maze.validate();
+  const errors = maze.validateForSimulation();
 
   const handleConfirm = () => {
     onConfirm(maze);
@@ -439,7 +453,7 @@ function StepVerify({ detectionResult, onConfirm }) {
       <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', textAlign: 'center' }}>
         Vérifiez la détection. Cliquez sur un mur pour le basculer.{' '}
         <span style={{ color: 'var(--color-cyan)' }}>Cyan</span> = confiant,{' '}
-        <span style={{ color: 'var(--color-amber)' }}>Ambre</span> = incertain.
+        <span style={{ color: 'var(--color-amber)' }}>Ambre</span> = incertain. La zone rouge indique l’arrivée.
       </div>
 
       <canvas
@@ -461,7 +475,7 @@ function StepVerify({ detectionResult, onConfirm }) {
         }}
       >
         <div style={{ fontSize: '12px', fontWeight: 600, color: errors.length === 0 ? 'var(--color-green)' : 'var(--color-red)', marginBottom: errors.length > 0 ? '6px' : 0 }}>
-          {errors.length === 0 ? '✓ Labyrinthe valide' : `${errors.length} erreur(s) de validation`}
+          {errors.length === 0 ? '✓ Prêt pour la simulation' : `${errors.length} erreur(s) de validation`}
         </div>
         {errors.slice(0, 5).map((err, i) => (
           <div key={i} style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{err}</div>

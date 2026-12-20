@@ -8,7 +8,7 @@ self.onmessage = function (e) {
 
   try {
     // Reconstruct Maze from plain object
-    const maze = new Maze(mazePlain.size);
+    const maze = new Maze(mazePlain.size, mazePlain.goal);
     maze.walls.set(mazePlain.walls);
 
     const { timeline, results } = runSimulation(maze, options || {});

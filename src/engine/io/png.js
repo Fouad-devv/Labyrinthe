@@ -1,4 +1,4 @@
-import { N, E, S, W, goalCells } from '../constants.js';
+import { N, E, S, W } from '../constants.js';
 
 const WALL_FRAC = 0.08;
 const POST_FRAC = 0.10;
@@ -26,7 +26,7 @@ export function mazeToPngDataUrl(maze, size = 400) {
 
   const wallW = cell * WALL_FRAC;
   const postW = cell * POST_FRAC;
-  const goals = goalCells(mazeSize);
+  const goals = maze.goal;
   const _goalSet = new Set(goals.map(([gx, gy]) => `${gx},${gy}`));
 
   // Helper: cell top-left in canvas coords

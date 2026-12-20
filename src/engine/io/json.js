@@ -1,5 +1,4 @@
 import { Maze } from '../maze.js';
-import { goalCells } from '../constants.js';
 
 /**
  * Serialize a maze to the native JSON format.
@@ -14,7 +13,7 @@ export function mazeToJSON(maze, meta = {}) {
     size: maze.size,
     walls: Array.from(maze.walls),
     start: [0, 0],
-    goal: goalCells(maze.size),
+    goal: maze.goal.map(([x, y]) => [x, y]),
     meta,
   };
 }
@@ -26,7 +25,13 @@ export function mazeToJSON(maze, meta = {}) {
  */
 export function mazeFromJSON(data) {
   if (data.format !== 'micromouse-lab') throw new Error('Format JSON invalide');
-  const maze = new Maze(data.size);
+  const { goal, size } = data;
+  if (goal !== undefined && !(Array.isArray(goal) && goal.length > 0 &&
+      goal.every(cell => Array.isArray(cell) && cell.length === 2 &&
+        cell.every(n => Number.isInteger(n) && n >= 0 && n < size)))) {
+    throw new Error("Cases d’arrivée invalides");
+  }
+  const maze = new Maze(size, goal);
   maze.walls.set(data.walls);
   return maze;
 }

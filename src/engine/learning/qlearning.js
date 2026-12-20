@@ -1,4 +1,4 @@
-import { DIR_DELTA, goalCells } from '../constants.js';
+import { DIR_DELTA } from '../constants.js';
 
 /**
  * Q-learning agent for Micromouse.
@@ -28,7 +28,7 @@ export function runQLearning(maze, opts = {}) {
   } = opts;
 
   const { size } = maze;
-  const targets = goalCells(size);
+  const targets = maze.goal;
   const goalSet = new Set(targets.map(([x, y]) => y * size + x));
   const numStates = size * size;
   const numActions = 4; // N E S W → indices 0 1 2 3
