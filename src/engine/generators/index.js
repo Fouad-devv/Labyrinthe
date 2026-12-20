@@ -6,6 +6,7 @@ import { generateKruskal } from './kruskal.js';
 import { generateDivision } from './division.js';
 import { addLoops } from './loops.js';
 import { enforceAntiFollower } from './antiFollower.js';
+import { enforceGoalSingleEntry } from './goalEntry.js';
 import { runFloodFill } from '../explorers/floodFill.js';
 import { RobotKnowledge } from '../robot/knowledge.js';
 
@@ -230,6 +231,8 @@ export function generateMaze(options = {}) {
     if (antiFollower) {
       enforceAntiFollower(candidate);
       if (_wallFollowerReaches(candidate, 'left') || _wallFollowerReaches(candidate, 'right')) continue;
+    } else {
+      enforceGoalSingleEntry(candidate);
     }
 
     if (!difficulty) return candidate;
@@ -251,10 +254,14 @@ export function generateMaze(options = {}) {
   for (let attempt = 0; attempt < 50; attempt++) {
     const attemptSeed = (seed + (maxAttempts + attempt) * 7919) >>> 0;
     const candidate = _buildMaze(size, algorithm, attemptSeed, loops);
-    if (_isValid(candidate, loops)) return candidate;
+    if (!_isValid(candidate, loops)) continue;
+    if (!antiFollower) enforceGoalSingleEntry(candidate);
+    return candidate;
   }
 
-  return _buildMaze(size, algorithm, seed, loops);
+  const fallback = _buildMaze(size, algorithm, seed, loops);
+  if (!antiFollower) enforceGoalSingleEntry(fallback);
+  return fallback;
 }
 
 /** Three built-in demo mazes */
